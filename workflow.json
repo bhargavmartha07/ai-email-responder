@@ -1,0 +1,101 @@
+{
+  "name": "AI Email Auto Responder",
+  "nodes": [
+    {
+      "parameters": {
+        "format": "resolved"
+      },
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "name": "Email Trigger (IMAP)",
+      "credentials": {
+        "imap": {
+          "id": "zft0YaxeVWmMQIo9",
+          "name": "IMAP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.from?.[0]?.address || '' }}",
+              "rightValue": "bhargavmartha07@gmail.com",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [200, 0],
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/generate",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama3:8b"
+            },
+            {
+              "name": "stream",
+              "value": false
+            },
+            {
+              "name": "prompt",
+              "value": "={{ \"You are a helpful assistant. Reply to this email.\\n\\nFrom: \" + ($json.from?.[0]?.address || '') + \"\\nSubject: \" + ($json.subject || '') + \"\\n\\nEmail Body:\\n\" + ($json.text || '') + \"\\n\\nWrite only the reply content. No greeting, no signature.\" }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [400, -100],
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fromEmail": "bhargavmartha07@gmail.com",
+        "toEmail": "={{ ($node[\"Email Trigger (IMAP)\"].json.from?.text || '').match(/<(.+)>/)?.[1] || $node[\"Email Trigger (IMAP)\"].json.from?.[0]?.address }}",
+        "subject": "={{ $node[\"Email Trigger (IMAP)\"].json.subject?.startsWith(\"Re:\") ? $node[\"Email Trigger (IMAP)\"].json.subject : \"Re: \" + ($node[\"Email Trigger (IMAP)\"].json.subject || '') }}",
+        "emailFormat": "text",
+        "text": "={{ $node[\"HTTP Request\"].json.response }}"
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [600, -100],
+      "name": "Send an Email",
+      "credentials": {
+        "smtp": {
+          "id": "R5qeEzl1IN4J9Oui",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Email Trigger (IMAP)": {
+      "main": [[{ "node": "If", "type": "main", "index": 0 }]]
+    },
+    "If": {
+      "main": [[{ "node": "HTTP Request", "type": "main", "index": 0 }]]
+    },
+    "HTTP Request": {
+      "main": [[{ "node": "Send an Email", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
